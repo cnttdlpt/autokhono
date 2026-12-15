@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hệ Thống Tự Động Tích & Duyệt Nợ Thu Hộ EVNNPC - Điện Lực Phù Tiên</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
+  <script src="/xlsx.full.min.js"></script>
+  <script>window.XLSX || document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"><\/script>')</script>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="top-navbar">
+    <div class="navbar-inner">
+      <div class="brand-group">
+        <div class="brand-logo">
+          <i class="fa-solid fa-bolt-lightning"></i>
+        </div>
+        <div class="brand-titles">
+          <h1>HỆ THỐNG TỰ ĐỘNG TÍCH & DUYỆT NỢ QUẢN LÝ THU HỘ (KHO NỢ &rarr; CMIS 4.0)</h1>
+          <p id="unitSubtitle">Tổng công ty Điện lực miền Bắc · PC Hưng Yên · Điện lực Phù Tiên (PA23PT)</p>
+        </div>
+      </div>
+
+      <div class="navbar-actions">
+        <div class="lan-pill" title="Địa chỉ mạng nội bộ để các máy trong Điện lực truy cập">
+          <i class="fa-solid fa-network-wired"></i>
+          <span>Mạng LAN: <strong id="lanUrlText">http://localhost:3344</strong></span>
+        </div>
+
+        <button class="btn-outline-pill" onclick="openLoginModal()">
+          <i class="fa-solid fa-user-shield"></i>
+          <span>Đổi Tài Khoản AD</span>
+        </button>
+
+        <div id="connectionBadge" class="conn-badge conn-loading">
+          <span class="dot"></span>
+          <span id="connectionText">Đang kết nối Kho Nợ...</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation chuyển đổi giữa 2 tính năng chính -->
+  <nav class="main-mode-nav">
+    <div class="mode-nav-inner">
+      <button id="navBtnAutoApprove" class="mode-nav-btn active" onclick="switchMainView('AUTO_APPROVE')">
+        <i class="fa-solid fa-robot"></i>
+        <span>1. TỰ ĐỘNG TÍCH &amp; DUYỆT NỢ THU HỘ (CMIS 4.0)</span>
+      </button>
+      <button id="navBtnReconcile" class="mode-nav-btn" onclick="switchMainView('RECONCILE')">
+        <i class="fa-solid fa-file-excel" style="color: #16a34a;"></i>
+        <span>2. TỰ ĐỘNG ĐỐI SOÁT &amp; GẠCH NỢ EXCEL (XÃ NHẬT TÂN)</span>
+        <span class="badge-nav-highlight">MỚI</span>
+      </button>
+    </div>
+  </nav>
+
+  <main class="main-container">
+    <!-- View 1: Tự Động Tích & Duyệt Nợ Thu Hộ CMIS 4.0 -->
+    <div id="viewAutoApprove">
+      <!-- Auto-Pilot Scheduler Bar -->
+    <section class="bento-card autopilot-bar">
+      <div class="autopilot-left">
+        <div class="autopilot-icon" id="autopilotIconBox">
+          <i class="fa-solid fa-robot"></i>
+        </div>
+        <div class="autopilot-info">
+          <div class="autopilot-title-row">
+            <h3>CHẾ ĐỘ ROBOT TỰ ĐỘNG TÍCH & DUYỆT NỢ ĐỊNH KỲ (AUTO-PILOT)</h3>
+            <span id="autopilotBadge" class="status-tag tag-off">ĐANG TẮT</span>
+          </div>
+          <p id="autopilotDesc">
+            Tự động quét <b>Ngày N &amp; Ngày N-1</b> ở cả 2 mục <b>Ngân hàng (NH)</b> &amp; <b>Tổ chức trung gian (TG)</b>, tự động tích chọn hóa đơn khớp tiền và đẩy về CMIS 4.0.
+          </p>
+        </div>
+      </div>
+
+      <div class="autopilot-controls">
+        <div class="ap-field">
+          <label>Phạm vi Ngày tự động</label>
+          <select id="apDateScopeSelect">
+            <option value="N_AND_N1" selected>Ngày N &amp; N-1 (Hôm nay + Hôm qua)</option>
+            <option value="ONLY_N">Chỉ Ngày N (Hôm nay)</option>
+            <option value="ONLY_N1">Chỉ Ngày N-1 (Hôm qua)</option>
+            <option value="ALL_MONTH">Tất cả các ngày trong tháng</option>
+          </select>
+        </div>
+
+        <div class="ap-field">
+          <label>Đối tượng thu hộ</label>
+          <select id="apScopeSelect">
+            <option value="ALL">Cả Ngân hàng + TCTG</option>
+            <option value="BANK">Chỉ Ngân hàng (NH)</option>
+            <option value="TCTG">Chỉ Tổ chức trung gian (TG)</option>
+          </select>
+        </div>
+
+        <div class="ap-field">
+          <label>Chu kỳ quét</label>
+          <select id="apIntervalSelect">
+            <option value="5">Mỗi 5 phút</option>
+            <option value="10">Mỗi 10 phút</option>
+            <option value="15" selected>Mỗi 15 phút</option>
+            <option value="30">Mỗi 30 phút</option>
+            <option value="60">Mỗi 60 phút</option>
+          </select>
+        </div>
+
+        <button id="btnToggleAutoPilot" class="btn-autopilot-toggle" onclick="toggleAutoPilot()">
+          <i class="fa-solid fa-power-off"></i>
+          <span>Bật Duyệt Tự Động</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Filter & Main Action Card -->
+    <section class="bento-card filter-card">
+      <div class="filter-grid" style="grid-template-columns: 245px 125px 120px 180px 215px 1fr;">
+        <div class="form-group">
+          <label><i class="fa-solid fa-calendar-day" style="color:#d97706;"></i> Phạm vi Ngày duyệt (N &amp; N-1)</label>
+          <select id="selectDateScope" class="form-control" style="border-color:#f59e0b;background:#fffbeb;font-weight:700;" onchange="onDateScopeChange()">
+            <option value="N_AND_N1" selected>⚡ Ngày N &amp; N-1 (Hôm nay + Hôm qua)</option>
+            <option value="ONLY_N">Chỉ Ngày N (Hôm nay)</option>
+            <option value="ONLY_N1">Chỉ Ngày N-1 (Hôm qua)</option>
+            <option value="ALL_MONTH">Tất cả các ngày trong tháng</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label><i class="fa-regular fa-calendar-check"></i> Tháng</label>
+          <select id="selectThang" class="form-control" onchange="fetchBatches()">
+            <option value="1">Tháng 1</option>
+            <option value="2">Tháng 2</option>
+            <option value="3">Tháng 3</option>
+            <option value="4">Tháng 4</option>
+            <option value="5">Tháng 5</option>
+            <option value="6">Tháng 6</option>
+            <option value="7">Tháng 7</option>
+            <option value="8">Tháng 8</option>
+            <option value="9">Tháng 9</option>
+            <option value="10">Tháng 10</option>
+            <option value="11">Tháng 11</option>
+            <option value="12">Tháng 12</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label><i class="fa-regular fa-calendar"></i> Năm</label>
+          <select id="selectNam" class="form-control" onchange="fetchBatches()">
+            <option value="2025">Năm 2025</option>
+            <option value="2026" selected>Năm 2026</option>
+            <option value="2027">Năm 2027</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label><i class="fa-regular fa-clock"></i> Khung giờ lấy HĐ</label>
+          <select id="selectGio" class="form-control">
+            <option value="00:00:00" selected>00:00:00 (Cả ngày)</option>
+            <option value="06:00:00">06:00:00</option>
+            <option value="12:00:00">12:00:00</option>
+            <option value="17:00:00">17:00:00</option>
+            <option value="23:00:00">23:00:00</option>
+            <option value="23:59:59">23:59:59</option>
+            <option value="24:00:00">24:00:00</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label><i class="fa-solid fa-filter"></i> Trạng thái duyệt</label>
+          <select id="selectIsDuyet" class="form-control" onchange="fetchBatches()">
+            <option value="0" selected>Chưa duyệt (Chờ đẩy CMIS)</option>
+            <option value="1">Đã duyệt (Đã đồng bộ CMIS)</option>
+          </select>
+        </div>
+
+        <div class="form-group action-buttons-group">
+          <button id="btnScanBatches" class="btn-primary-blue" onclick="fetchBatches()">
+            <i class="fa-solid fa-arrows-rotate"></i>
+            <span>Làm Mới</span>
+          </button>
+
+          <button id="btnBatchApproveSelected" class="btn-approve-gradient" onclick="approveSelectedBatches()">
+            <i class="fa-solid fa-check-double"></i>
+            <span>Duyệt Tự Động Đã Tích (<span id="selectedBatchCountLabel">0</span> lô)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Safety rule bar -->
+      <div class="safety-bar">
+        <label class="checkbox-label">
+          <input type="checkbox" id="chkOnlyExactAmount" checked />
+          <span>
+            <i class="fa-solid fa-shield-halved" style="color: #16a34a;"></i>
+            <strong>Chốt an toàn &amp; Tối ưu tốc độ:</strong> Tự động chia gói 250 HĐ/lần gửi siêu tốc · Chỉ tích duyệt hóa đơn khớp tiền (<code>Tiền nộp == Tổng tiền</code>).
+          </span>
+        </label>
+        <div class="sync-status-text" id="lastSyncText">
+          <i class="fa-regular fa-clock"></i> Chưa tải dữ liệu
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 KPI Summary Cards -->
+    <section class="kpi-grid">
+      <div class="bento-card kpi-card">
+        <div class="kpi-icon icon-amber">
+          <i class="fa-solid fa-calendar-day"></i>
+        </div>
+        <div class="kpi-content">
+          <span class="kpi-label" id="kpiNAndN1Title">LÔ NGÀY N &amp; N-1 CHỜ DUYỆT</span>
+          <div class="kpi-value" id="kpiNAndN1Batches">0 lô</div>
+          <span class="kpi-sub" id="kpiNAndN1Breakdown">0 KH · 0 ₫</span>
+        </div>
+      </div>
+
+      <div class="bento-card kpi-card">
+        <div class="kpi-icon icon-blue">
+          <i class="fa-solid fa-layer-group"></i>
+        </div>
+        <div class="kpi-content">
+          <span class="kpi-label">TỔNG TỒN CHƯA DUYỆT TOÀN THÁNG</span>
+          <div class="kpi-value" id="kpiTotalBatches">0 lô</div>
+          <span class="kpi-sub" id="kpiBatchBreakdown">0 KH còn tồn · 0 lô đang duyệt dở</span>
+        </div>
+      </div>
+
+      <div class="bento-card kpi-card">
+        <div class="kpi-icon icon-green">
+          <i class="fa-solid fa-sack-dollar"></i>
+        </div>
+        <div class="kpi-content">
+          <span class="kpi-label">TỔNG TIỀN ĐANG HIỂN THỊ</span>
+          <div class="kpi-value kpi-money" id="kpiTotalAmount">0 ₫</div>
+          <span class="kpi-sub" id="kpiAmountBreakdown">NH: 0 ₫ · TCTG: 0 ₫</span>
+        </div>
+      </div>
+
+      <div class="bento-card kpi-card">
+        <div class="kpi-icon icon-purple">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+        <div class="kpi-content">
+          <span class="kpi-label">ĐÃ DUYỆT TRÊN KHO NỢ (THÁNG NÀY)</span>
+          <div class="kpi-value" id="kpiApprovedHistoryCount">0 HĐ</div>
+          <span class="kpi-sub" id="kpiApprovedHistoryAmount">Tổng đã duyệt: 0 ₫</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Thanh Nhận Diện Tồn Đọng & Duyệt Vét Cạn Đến Khi Tồn = 0 -->
+    <section id="backlogRadarCard" class="bento-card backlog-radar-bar">
+      <div class="backlog-radar-left">
+        <div class="backlog-radar-icon" id="backlogRadarIcon">
+          <i class="fa-solid fa-radar" id="backlogRadarIconSymbol"></i>
+          <i class="fa-solid fa-magnifying-glass-chart"></i>
+        </div>
+        <div class="backlog-radar-info">
+          <div class="backlog-radar-title-row">
+            <h3 id="backlogRadarTitle">BỘ ĐẾM TỒN ĐỌNG THỰC TẾ TRÊN KHO NỢ (QUÉT ĐỐI CHIẾU CHƯA DUYỆT &amp; ĐÃ DUYỆT)</h3>
+            <span id="backlogStatusBadge" class="status-tag tag-on">ĐANG KIỂM TRA...</span>
+          </div>
+          <p id="backlogRadarDesc">
+            Đang đối chiếu số lượng khách hàng đã duyệt và số lượng còn tồn sót lại trên Kho Nợ EVNNPC...
+          </p>
+        </div>
+      </div>
+
+      <div class="backlog-radar-actions">
+        <button id="btnDrainNAndN1" class="btn-drain-amber" onclick="drainBacklogUntilZero('N_AND_N1')">
+          <i class="fa-solid fa-bolt"></i>
+          <span>Vét Cạn Tồn Ngày N &amp; N-1 (<strong id="lblTonNAndN1">0</strong> KH)</span>
+        </button>
+
+        <button id="btnDrainAllMonth" class="btn-drain-red" onclick="drainBacklogUntilZero('ALL_MONTH')">
+          <i class="fa-solid fa-fire-flame-curved"></i>
+          <span>Duyệt Vét Cạn Hết Tồn Cả Tháng (<strong id="lblTonAllMonth">0</strong> KH &rarr; 0)</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Batch Execution Progress Banner (Hidden unless running) -->
+    <section id="progressBanner" class="bento-card progress-banner" style="display: none;">
+      <div class="progress-header">
+        <div class="progress-title">
+          <i class="fa-solid fa-spinner fa-spin"></i>
+          <strong id="progressTitleText">Đang tự động tích và đẩy duyệt nợ lên CMIS 4.0...</strong>
+        </div>
+        <span id="progressStepText">0 / 0 lô</span>
+      </div>
+      <div class="progress-track">
+        <div id="progressBarFill" class="progress-fill" style="width: 0%;"></div>
+      </div>
+      <div class="progress-detail" id="progressDetailText">Đang khởi tạo...</div>
+    </section>
+
+    <!-- Main Table Section -->
+    <section class="bento-card table-card">
+      <div class="table-toolbar">
+        <div class="tab-pills">
+          <button class="tab-pill active" data-tab="ALL" onclick="switchTab('ALL')">
+            <i class="fa-solid fa-list-check"></i>
+            <span>Tất cả lô (<strong id="tabCountAll">0</strong>)</span>
+          </button>
+          <button class="tab-pill" data-tab="BANK" onclick="switchTab('BANK')">
+            <i class="fa-solid fa-building-columns"></i>
+            <span>Thu qua Ngân hàng (<strong id="tabCountBank">0</strong>)</span>
+          </button>
+          <button class="tab-pill" data-tab="TCTG" onclick="switchTab('TCTG')">
+            <i class="fa-solid fa-wallet"></i>
+            <span>Tổ chức trung gian (<strong id="tabCountTctg">0</strong>)</span>
+          </button>
+          <button class="tab-pill" data-tab="HISTORY" onclick="switchTab('HISTORY')">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+            <span>Nhật ký đã duyệt (<strong id="tabCountHistory">0</strong>)</span>
+          </button>
+        </div>
+
+        <div class="toolbar-right">
+          <div class="search-box">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input
+              type="text"
+              id="quickSearchInput"
+              placeholder="Tìm Ngân hàng, Payoo, MoMo, Viettel, Ngày (05-11-2026)..."
+              oninput="renderCurrentTable()"
+            />
+          </div>
+
+          <button class="btn-tool" onclick="selectAllVisibleBatches(true)" title="Tích chọn tất cả các lô đang hiển thị">
+            <i class="fa-regular fa-square-check"></i> Chọn tất cả đang lọc
+          </button>
+
+          <button class="btn-tool" onclick="selectAllVisibleBatches(false)" title="Bỏ chọn tất cả">
+            <i class="fa-regular fa-square"></i> Bỏ chọn
+          </button>
+
+          <button class="btn-tool btn-excel" onclick="exportBatchesToExcel()">
+            <i class="fa-solid fa-file-excel"></i> Xuất Excel (.xlsx)
+          </button>
+        </div>
+      </div>
+
+      <!-- Batches Table View -->
+      <div id="batchesTableContainer" class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 42px;" class="text-center">
+                <input type="checkbox" id="chkSelectAllHeader" onchange="selectAllVisibleBatches(this.checked)" />
+              </th>
+              <th style="width: 50px;" class="text-center">STT</th>
+              <th style="width: 140px;">PHÂN MỤC THU HỘ</th>
+              <th style="width: 100px;" class="text-center">MÃ ĐỐI TÁC</th>
+              <th>TÊN NGÂN HÀNG / TỔ CHỨC TRUNG GIAN</th>
+              <th style="width: 175px;" class="text-center">NGÀY CHẤM NỢ (N / N-1)</th>
+              <th style="width: 90px;" class="text-right">KH HIỂN THỊ</th>
+              <th style="width: 210px;" class="text-center">TIẾN ĐỘ &amp; SỐ LƯỢNG TỒN</th>
+              <th style="width: 130px;" class="text-right">TIỀN PHÁT SINH</th>
+              <th style="width: 110px;" class="text-right">THUẾ GTGT</th>
+              <th style="width: 140px;" class="text-right">TỔNG TIỀN NỢ</th>
+              <th style="width: 140px;" class="text-right">TỔNG TIỀN NHẬN</th>
+              <th style="width: 110px;" class="text-center">ĐỐI SOÁT TIỀN</th>
+              <th style="width: 235px;" class="text-center">THAO TÁC TỰ ĐỘNG</th>
+            </tr>
+          </thead>
+          <tbody id="batchesTableBody">
+            <tr>
+              <td colspan="14" class="empty-cell">Đang tải dữ liệu từ Kho Nợ EVNNPC...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Approval History Table View -->
+      <div id="historyTableContainer" class="table-responsive" style="display: none;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 55px;" class="text-center">STT</th>
+              <th style="width: 155px;">THỜI GIAN DUYỆT</th>
+              <th style="width: 120px;" class="text-center">CHẾ ĐỘ CHẠY</th>
+              <th style="width: 140px;">PHÂN MỤC</th>
+              <th>NGÂN HÀNG / TỔ CHỨC TRUNG GIAN</th>
+              <th style="width: 115px;" class="text-center">NGÀY CHẤM NỢ</th>
+              <th style="width: 100px;" class="text-right">TỔNG HĐ</th>
+              <th style="width: 120px;" class="text-right">ĐÃ DUYỆT CMIS</th>
+              <th style="width: 100px;" class="text-right">HĐ LỖI</th>
+              <th style="width: 150px;" class="text-right">TỔNG TIỀN ĐÃ DUYỆT</th>
+              <th>CHI TIẾT PHẢN HỒI CMIS</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody">
+            <tr>
+              <td colspan="11" class="empty-cell">Chưa có lịch sử duyệt nợ nào trong phiên này.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <!-- Kết thúc View 1 -->
+
+  <!-- View 2: Tự Động Đối Soát & Gạch Nợ Excel (Xã Nhật Tân) -->
+  <div id="viewReconcile" style="display: none;">
+    <!-- Card 1: Cấu hình Kho Nợ & Phạm vi đối soát -->
+    <section class="bento-card reconcile-header-bar">
+      <div class="rec-header-left">
+        <div class="rec-icon-box">
+          <i class="fa-solid fa-file-invoice-dollar"></i>
+        </div>
+        <div class="rec-header-info">
+          <div class="rec-title-row">
+            <h3>TỰ ĐỘNG ĐỐI SOÁT &amp; ĐÁNH DẤU GẠCH NỢ KHÁCH HÀNG (KHO NỢ EVNNPC)</h3>
+            <span id="recStatusTag" class="status-tag tag-on">SẴN SÀNG</span>
+          </div>
+          <p>
+            Tự động kết nối mục <b>"Khách hàng còn nợ trong tháng"</b> trên Kho Nợ cho <b>Xã Nhật Tân</b> (hoặc xã tùy chọn) &rarr; Đối chiếu với file Excel danh sách khách hàng &rarr; Đánh dấu <b>ĐÃ NỘP TIỀN</b> (nếu không còn nợ) hoặc <b>CÒN NỢ</b> (kèm số tiền &amp; chi tiết HĐ).
+          </p>
+        </div>
+      </div>
+
+      <div class="rec-header-controls">
+        <div class="ap-field" style="min-width: 240px;">
+          <label><i class="fa-solid fa-building"></i> Xã / Thu ngân viên đối soát</label>
+          <select id="recCollectorSelect" class="form-control" onchange="onRecCollectorChange()">
+            <option value="970438022" selected>⚡ Xã Nhật Tân (970438022)</option>
+          </select>
+        </div>
+
+        <div class="ap-field" style="min-width: 150px;">
+          <label><i class="fa-solid fa-calendar-days"></i> Từ ngày</label>
+          <input type="text" id="recFromDateInput" class="form-control" placeholder="DD-MM-YYYY" value="01-10-2026" />
+        </div>
+
+        <div class="ap-field" style="min-width: 150px;">
+          <label><i class="fa-solid fa-calendar-day"></i> Đến ngày</label>
+          <input type="text" id="recToDateInput" class="form-control" placeholder="DD-MM-YYYY" value="" />
+        </div>
+
+        <button id="btnRecRefreshDebt" class="btn-primary-blue" onclick="loadLiveDebtStats()" title="Lấy số dư nợ hiện tại trên Kho Nợ">
+          <i class="fa-solid fa-arrows-rotate"></i>
+          <span>Kiểm Tra Nợ Kho Nợ</span>
+        </button>
+      </div>
+
+      <div class="rec-live-badge-bar">
+        <div class="live-debt-chip">
+          <i class="fa-solid fa-database" style="color: #2563eb;"></i>
+          <span>Kho Nợ hiện có: <strong id="recLiveDebtCount">...</strong> KH còn nợ · Tổng tiền: <strong id="recLiveDebtAmount" style="color: #dc2626;">0 ₫</strong></span>
+        </div>
+        <div class="live-debt-chip-note">
+          <i class="fa-solid fa-circle-info"></i> Quy tắc: Khách hàng trong sheet <b>KHÔNG</b> xuất hiện trong danh sách nợ &rarr; Đã nộp tiền / Đã gạch nợ.
+        </div>
+      </div>
+    </section>
+
+    <!-- Banner Trích xuất toàn bộ tất cả các xã (Đa Sheet) -->
+    <section class="bento-card all-communes-banner" style="margin-bottom: 20px; background: linear-gradient(135deg, #1e3a8a, #0f766e); color: white; padding: 20px 24px; border-radius: 12px; box-shadow: 0 4px 14px rgba(15, 118, 110, 0.25);">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div style="flex: 1; min-width: 300px;">
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+            <span style="background: rgba(255, 255, 255, 0.2); padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 800; letter-spacing: 0.5px;">MỚI · ĐA SHEET TOÀN HUYỆN</span>
+            <span style="font-size: 12px; color: #a7f3d0;"><i class="fa-solid fa-bolt"></i> Quét trực tiếp từ Kho Nợ EVNNPC</span>
+          </div>
+          <h3 style="margin: 0 0 6px 0; font-size: 17px; font-weight: 800; color: #ffffff;">TRÍCH XUẤT NỢ TOÀN BỘ CÁC XÃ VÀO CÁC SHEET RIÊNG BIỆT</h3>
+          <p style="margin: 0; font-size: 13px; color: #e2e8f0; line-height: 1.5;">
+            Trích toàn bộ <b>25 xã/thị trấn</b> thuộc Điện lực Phù Tiên vào <b>1 file Excel / Google Sheet đa Sheet</b>: gồm 1 trang <b>Tổng Hợp Toàn Huyện</b> và <b>mỗi xã 1 Sheet chi tiết riêng</b> (Mã KH, Tên KH, Tiền nợ, Kỳ nợ, SĐT, Trạm biến áp).
+          </p>
+        </div>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
+          <button id="btnExportAllCommunes" class="btn-all-communes" onclick="exportAllCommunesExcel()" style="background: #ffffff; color: #0f766e; border: none; font-weight: 800; font-size: 13.5px; padding: 12px 22px; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 3px 8px rgba(0,0,0,0.15); transition: all 0.2s;">
+            <i class="fa-solid fa-file-excel" style="color: #16a34a; font-size: 18px;"></i>
+            <span>TẢI FILE EXCEL 26 SHEET TẤT CẢ CÁC XÃ</span>
+          </button>
+          <button id="btnViewCommunesRanking" class="btn-view-communes" onclick="toggleCommunesRankingTable()" style="background: rgba(255,255,255,0.15); color: #ffffff; border: 1px solid rgba(255,255,255,0.3); font-weight: 700; font-size: 13px; padding: 12px 18px; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-list-ol"></i>
+            <span>Xem Bảng Xếp Hạng Nợ Các Xã</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bảng Xếp Hạng Thu Nhỏ (Ẩn/Hiện) -->
+      <div id="communesRankingPanel" style="display: none; margin-top: 18px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h4 style="margin: 0; font-size: 14px; font-weight: 700; color: #ffffff;"><i class="fa-solid fa-chart-simple"></i> BẢNG XẾP HẠNG TIỀN NỢ TỒN THEO TỪNG XÃ (ĐIỆN LỰC PHÙ TIÊN)</h4>
+          <span id="lblCommunesTotalSummary" style="font-size: 12.5px; color: #fef08a; font-weight: 700;">Đang tải...</span>
+        </div>
+        <div style="max-height: 320px; overflow-y: auto; border-radius: 8px; background: rgba(0,0,0,0.2);">
+          <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; color: #ffffff;">
+            <thead>
+              <tr style="background: rgba(0,0,0,0.35); text-align: left; font-size: 11.5px; text-transform: uppercase;">
+                <th style="padding: 8px 12px; width: 40px; text-align: center;">STT</th>
+                <th style="padding: 8px 12px;">Mã Thu Ngân</th>
+                <th style="padding: 8px 12px;">Tên Xã / Thị Trấn</th>
+                <th style="padding: 8px 12px; text-align: right;">Số KH Nợ</th>
+                <th style="padding: 8px 12px; text-align: right;">Số Hóa Đơn</th>
+                <th style="padding: 8px 12px; text-align: right;">Tổng Tiền Nợ</th>
+                <th style="padding: 8px 12px; text-align: center;">Thao Tác</th>
+              </tr>
+            </thead>
+            <tbody id="tblCommunesRankingBody">
+              <tr><td colspan="7" style="padding: 16px; text-align: center; color: #cbd5e1;">Đang tải danh sách...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sub-tab chọn chế độ -->
+    <div class="rec-subnav-bar">
+      <button id="btnSubTabExcelRealtime" class="rec-subnav-btn active" onclick="switchRecSubMode('EXCEL_REALTIME')">
+        <i class="fa-solid fa-bolt" style="color: #16a34a;"></i>
+        <span>CHẾ ĐỘ 1: ĐỐI SOÁT REALTIME TRỰC TIẾP LÊN FILE EXCEL</span>
+        <span class="badge-subnav-live">⚡ REALTIME TỰ ĐỘNG</span>
+      </button>
+      <button id="btnSubTabExcel" class="rec-subnav-btn" onclick="switchRecSubMode('EXCEL')">
+        <i class="fa-solid fa-file-excel"></i>
+        <span>CHẾ ĐỘ 2: TẢI FILE EXCEL THỦ CÔNG</span>
+      </button>
+      <button id="btnSubTabGsheet" class="rec-subnav-btn" onclick="switchRecSubMode('GSHEET')">
+        <i class="fa-brands fa-google-drive" style="color: #0f9d58;"></i>
+        <span>CHẾ ĐỘ 3: ĐỒNG BỘ REALTIME GOOGLE SHEET</span>
+      </button>
+    </div>
+
+    <!-- KHU VỰC 0: ĐỐI SOÁT REALTIME TRỰC TIẾP LÊN FILE EXCEL (Chế độ 1) -->
+    <div id="recModeExcelRealtime">
+      <!-- Card Cấu hình & Bật/Tắt Realtime File Excel -->
+      <section class="bento-card gsheet-header-card" style="border-left: 4px solid #16a34a;">
+        <div class="gsheet-header-top">
+          <div class="gsheet-logo-group">
+            <div class="gsheet-icon-circle" style="background: rgba(22, 163, 74, 0.12); color: #16a34a;">
+              <i class="fa-solid fa-file-excel" style="font-size: 26px;"></i>
+            </div>
+            <div>
+              <div class="gsheet-title-row">
+                <h3 style="color: #166534;">TỰ ĐỘNG ĐỐI SOÁT & GẠCH NỢ REALTIME TRỰC TIẾP TRÊN FILE EXCEL (.XLSX)</h3>
+                <span id="excelRealtimeBadge" class="status-tag tag-off">ĐANG TẮT</span>
+              </div>
+              <p class="gsheet-subtitle">
+                Tự động giám sát file Excel trên máy &rarr; Định kỳ quét Kho Nợ EVNNPC lấy số liệu nợ mới nhất &rarr; Tự nhận diện tất cả các xã qua tên Sheet hoặc Mã thu ngân &rarr; Cập nhật trực tiếp vào file Excel!
+              </p>
+              <div style="margin-top: 8px; font-size: 12px; color: #15803d; background: #f0fdf4; padding: 6px 12px; border-radius: 6px; border: 1px solid #bbf7d0;">
+                <i class="fa-solid fa-lightbulb"></i> <b>Cơ Chế Tự Động Thông Minh:</b>
+                • <b>Nếu Sheet Trắng (có Mã Xã):</b> Tự động kéo toàn bộ danh sách nợ của xã đó từ Kho Nợ điền vào sheet.
+                • <b>Nếu Sheet Đã Có Dữ Liệu:</b> Tự động đối chiếu từng khách hàng như 1 user (Xanh = Đã nộp tiền, Đỏ = Còn nợ) &amp; cập nhật số tiền realtime!
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="gsheet-config-grid" style="margin-top: 16px;">
+          <div class="form-group" style="flex: 2; min-width: 320px;">
+            <label><i class="fa-solid fa-folder-open" style="color: #16a34a;"></i> Đường dẫn File Excel (.xlsx) trên máy tính</label>
+            <div style="display: flex; gap: 8px;">
+              <input
+                type="text"
+                id="inputExcelRealtimeFilePath"
+                class="form-control"
+                style="font-family: monospace; font-size: 12px;"
+                placeholder="Ví dụ: C:\Users\NamNV.dpt\Documents\rea-main\khono-auto-approve\public\TheoDoi_GachNo_Realtime.xlsx"
+                onchange="saveExcelRealtimeConfigFromUI()"
+              />
+              <button class="btn-tool-sm" onclick="selectFullDistrictSampleFile()" title="Sử dụng file mẫu 26 sheet toàn huyện Phù Tiên">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> <span>File 26 Xã</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group" style="min-width: 170px;">
+            <label><i class="fa-solid fa-clock-rotate-left"></i> Chu kỳ đối soát</label>
+            <select id="selectExcelRealtimeInterval" class="form-control" onchange="saveExcelRealtimeConfigFromUI()">
+              <option value="1">Mỗi 1 phút (Siêu tốc)</option>
+              <option value="2" selected>Mỗi 2 phút (Khuyên dùng)</option>
+              <option value="5">Mỗi 5 phút</option>
+              <option value="10">Mỗi 10 phút</option>
+              <option value="15">Mỗi 15 phút</option>
+            </select>
+          </div>
+
+          <div class="form-group action-buttons-group">
+            <button id="btnToggleExcelRealtime" class="btn-primary-green" onclick="toggleExcelRealtime()">
+              <i class="fa-solid fa-power-off"></i>
+              <span>BẬT TỰ ĐỘNG REALTIME</span>
+            </button>
+
+            <button id="btnSyncExcelRealtimeNow" class="btn-approve-gradient" onclick="syncExcelRealtimeNow()" title="Quét ngay lập tức tất cả các sheet trong file Excel">
+              <i class="fa-solid fa-bolt"></i>
+              <span>ĐỐI SOÁT NGAY LẬP TỨC</span>
+            </button>
+
+            <button id="btnDownloadExcelRealtime" class="btn-primary-blue" style="background: linear-gradient(135deg, #0284c7, #2563eb); color: white; border: none; font-weight: 700; padding: 10px 18px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;" onclick="downloadExcelRealtimeFile()">
+              <i class="fa-solid fa-file-arrow-down"></i>
+              <span>TẢI FILE EXCEL ĐÃ ĐỐI SOÁT</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Checkbox tự nạp sheet trắng -->
+        <div style="margin-top: 10px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: #334155;">
+          <input type="checkbox" id="chkAutoFillEmptySheets" checked onchange="saveExcelRealtimeConfigFromUI()" style="cursor: pointer; width: 16px; height: 16px;" />
+          <label for="chkAutoFillEmptySheets" style="cursor: pointer; font-weight: 600;">
+            Tự động điền dữ liệu nợ từ Kho Nợ nếu phát hiện Sheet trắng có ghi Mã Xã (970438xxx)
+          </label>
+        </div>
+
+        <!-- Realtime status indicator bar -->
+        <div class="gsheet-status-bar" style="margin-top: 14px;">
+          <div class="gsheet-live-indicator">
+            <span class="dot dot-pulse" id="excelRealtimeDotPulse"></span>
+            <span id="excelRealtimeLiveText">Chưa kích hoạt tự động đối soát</span>
+          </div>
+          <div id="excelRealtimeNextSyncText" class="sync-status-text">
+            <i class="fa-regular fa-clock"></i> Lần đối soát tiếp theo: --:--:--
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 KPI Thống kê kết quả trên File Excel -->
+      <section class="kpi-grid">
+        <div class="bento-card kpi-card">
+          <div class="kpi-icon icon-blue">
+            <i class="fa-solid fa-file-excel"></i>
+          </div>
+          <div class="kpi-content">
+            <span class="kpi-label">TỔNG KHÁCH TRONG FILE EXCEL</span>
+            <div class="kpi-value" id="kpiExcelTotal">0 KH</div>
+            <span class="kpi-sub" id="kpiExcelSheetCount">Số sheet: 0</span>
+          </div>
+        </div>
+
+        <div class="bento-card kpi-card" style="border-left: 4px solid #16a34a;">
+          <div class="kpi-icon icon-green">
+            <i class="fa-solid fa-circle-check"></i>
+          </div>
+          <div class="kpi-content">
+            <span class="kpi-label" style="color: #16a34a;">ĐÃ NỘP TIỀN (ĐÃ GẠCH NỢ)</span>
+            <div class="kpi-value" style="color: #16a34a;" id="kpiExcelPaid">0 KH</div>
+            <span class="kpi-sub" id="kpiExcelPaidPercent">Tỷ lệ: 0.0%</span>
+          </div>
+        </div>
+
+        <div class="bento-card kpi-card" style="border-left: 4px solid #dc2626;">
+          <div class="kpi-icon icon-amber">
+            <i class="fa-solid fa-circle-exclamation" style="color: #dc2626;"></i>
+          </div>
+          <div class="kpi-content">
+            <span class="kpi-label" style="color: #dc2626;">CÒN NỢ TRÊN KHO NỢ</span>
+            <div class="kpi-value" style="color: #dc2626;" id="kpiExcelUnpaid">0 KH</div>
+            <span class="kpi-sub" id="kpiExcelUnpaidPercent">Tỷ lệ: 0.0%</span>
+          </div>
+        </div>
+
+        <div class="bento-card kpi-card">
+          <div class="kpi-icon icon-purple">
+            <i class="fa-solid fa-sack-dollar"></i>
+          </div>
+          <div class="kpi-content">
+            <span class="kpi-label">TỔNG TIỀN CÒN NỢ</span>
+            <div class="kpi-value kpi-money" style="color: #dc2626;" id="kpiExcelUnpaidAmount">0 ₫</div>
+            <span class="kpi-sub" id="kpiExcelLastReconciledTime">Chưa cập nhật</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bảng Live Tiến Độ Từng Xã Trong File Excel -->
+      <section class="bento-card" style="margin-bottom: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;">
+          <div>
+            <h4 style="margin: 0; font-size: 15px; font-weight: 700; color: #0f172a;">
+              <i class="fa-solid fa-table-list" style="color: #16a34a;"></i> TIẾN ĐỘ ĐỐI SOÁT TỪNG XÃ / SHEET TRONG FILE EXCEL
+            </h4>
+            <span style="font-size: 12px; color: #64748b;" id="lblExcelLiveSummaryText">Chưa có dữ liệu đối soát</span>
+          </div>
+          <button class="btn-tool-sm" onclick="syncExcelRealtimeNow()">
+            <i class="fa-solid fa-arrows-rotate"></i> <span>Làm Mới</span>
+          </button>
+        </div>
+
+        <div style="overflow-x: auto;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <thead>
+              <tr style="background: #f1f5f9; text-align: left; font-size: 11.5px; text-transform: uppercase; color: #475569; border-bottom: 2px solid #cbd5e1;">
+                <th style="padding: 10px 12px; width: 45px; text-align: center;">STT</th>
+                <th style="padding: 10px 12px;">Mã Thu Ngân</th>
+                <th style="padding: 10px 12px;">Tên Xã / Thị Trấn</th>
+                <th style="padding: 10px 12px;">Tên Sheet</th>
+                <th style="padding: 10px 12px; text-align: right;">Tổng KH</th>
+                <th style="padding: 10px 12px; text-align: right; color: #16a34a;">Đã Nộp</th>
+                <th style="padding: 10px 12px; text-align: right; color: #dc2626;">Còn Nợ</th>
+                <th style="padding: 10px 12px; width: 160px;">Tiến Độ Thu</th>
+                <th style="padding: 10px 12px; text-align: right;">Tiền Còn Nợ</th>
+                <th style="padding: 10px 12px; text-align: center;">Hành Động</th>
+                <th style="padding: 10px 12px; font-size: 11px;">Cập Nhật Lúc</th>
+              </tr>
+            </thead>
+            <tbody id="tblExcelRealtimeBody">
+              <tr>
+                <td colspan="11" style="padding: 24px; text-align: center; color: #94a3b8;">
+                  <i class="fa-solid fa-file-circle-question" style="font-size: 28px; margin-bottom: 8px; display: block; color: #cbd5e1;"></i>
+                  Bấm "ĐỐI SOÁT NGAY LẬP TỨC" ở trên để quét toàn bộ dữ liệu file Excel
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Bảng Lịch Sử Đối Soát Gần Nhất -->
+      <section class="bento-card" style="margin-bottom: 20px;">
+        <h4 style="margin: 0 0 12px 0; font-size: 14px; font-weight: 700; color: #0f172a;">
+          <i class="fa-solid fa-clock-rotate-left" style="color: #64748b;"></i> NHẬT KÝ ĐỐI SOÁT REALTIME GẦN NHẤT
+        </h4>
+        <div style="max-height: 220px; overflow-y: auto;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
+            <thead>
+              <tr style="background: #f8fafc; text-align: left; font-size: 11px; text-transform: uppercase; color: #64748b;">
+                <th style="padding: 8px 12px;">Thời Gian</th>
+                <th style="padding: 8px 12px;">File Excel</th>
+                <th style="padding: 8px 12px; text-align: right;">Số Sheet</th>
+                <th style="padding: 8px 12px; text-align: right; color: #16a34a;">Đã Nộp</th>
+                <th style="padding: 8px 12px; text-align: right; color: #dc2626;">Còn Nợ</th>
+                <th style="padding: 8px 12px; text-align: right;">% Đã Thu</th>
+                <th style="padding: 8px 12px; text-align: right;">Tổng Tiền Còn Nợ</th>
+              </tr>
+            </thead>
+            <tbody id="tblExcelRealtimeHistoryBody">
+              <tr><td colspan="7" style="padding: 16px; text-align: center; color: #94a3b8;">Chưa có lịch sử đối soát</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- KHU VỰC 1: XỬ LÝ FILE EXCEL THỦ CÔNG (Chế độ 2) -->
+    <div id="recModeExcel" style="display: none;">
+      <!-- Thanh nhập Link Google Sheet Trực Tiếp -->
+      <section class="bento-card" style="margin-bottom: 16px; padding: 18px 22px; background: #ffffff; border-left: 4px solid #0f9d58;">
+        <label style="display: block; font-weight: 700; color: #1e293b; margin-bottom: 8px; font-size: 13.5px;">
+          <i class="fa-brands fa-google-drive" style="color: #0f9d58; font-size: 16px;"></i> Nhập trực tiếp Link Google Sheet của bạn để đối soát ngay:
+        </label>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+          <input
+            type="text"
+            id="inputDirectSheetUrl"
+            class="form-control"
+            style="flex: 1; min-width: 320px; font-family: monospace; font-size: 12.5px;"
+            placeholder="Dán link Google Sheet vào đây (ví dụ: https://docs.google.com/spreadsheets/d/...)"
+            value="https://docs.google.com/spreadsheets/d/1Ig-Z196Qt2FOfLh_ITY29UgoZbbL6KV3Q1Pz2UC7amA/edit?usp=sharing"
+          />
+          <button id="btnSyncDirectSheetUrl" class="btn-primary-green" style="padding: 10px 22px; font-weight: 700; border-radius: 9px;" onclick="syncDirectSheetUrl()">
+            <i class="fa-solid fa-cloud-arrow-down"></i>
+            <span>Lấy Dữ Liệu &amp; Đối Soát Ngay</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Card 2: Khu vực Upload file & Xem trước Sheet -->
+    <section class="bento-card rec-upload-card">
+      <div class="upload-dropzone" id="recDropZone" onclick="document.getElementById('recFileInput').click()">
+        <input type="file" id="recFileInput" accept=".xlsx,.xls,.csv" style="display: none;" onchange="handleFileSelect(event)" />
+        <div class="dropzone-content">
+          <div class="dropzone-icon">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+          </div>
+          <h4>Kéo &amp; thả file Excel danh sách khách hàng vào đây</h4>
+          <p>Hoặc click chuột để chọn file từ máy tính (Hỗ trợ <code>.xlsx</code>, <code>.xls</code>, <code>.csv</code> của CMIS / EVNNPC)</p>
+          <span class="btn-browse-file"><i class="fa-regular fa-folder-open"></i> Chọn file Excel...</span>
+        </div>
+      </div>
+
+      <!-- Panel cấu hình cột & Preview (Hiển thị khi đã chọn file) -->
+      <div id="recFileConfigPanel" class="rec-config-panel" style="display: none;">
+        <div class="file-loaded-banner">
+          <div class="file-info-col">
+            <i class="fa-solid fa-file-excel file-icon-green"></i>
+            <div>
+              <strong id="recLoadedFileName">danh_sach_kh.xlsx</strong>
+              <span id="recLoadedFileSize" class="text-muted">(0 KB)</span>
+            </div>
+          </div>
+          <div class="file-actions">
+            <button class="btn-tool-sm" onclick="clearSelectedFile()">
+              <i class="fa-solid fa-trash-can"></i> Chọn file khác
+            </button>
+          </div>
+        </div>
+
+        <div class="column-mapping-grid">
+          <div class="mapping-field">
+            <label><i class="fa-solid fa-table-list"></i> Chọn Sheet dữ liệu</label>
+            <select id="recSheetSelect" class="form-control" onchange="onRecSheetChange()"></select>
+          </div>
+
+          <div class="mapping-field">
+            <label><i class="fa-solid fa-heading"></i> Dòng Tiêu Đề (Header)</label>
+            <select id="recHeaderRowSelect" class="form-control" onchange="onRecHeaderRowChange()"></select>
+          </div>
+
+          <div class="mapping-field">
+            <label><i class="fa-solid fa-id-card" style="color: #2563eb;"></i> Cột Mã Khách Hàng (Mã KH)</label>
+            <select id="recMaKhColSelect" class="form-control" style="border-color: #2563eb; font-weight: 700;" onchange="renderSheetPreview()"></select>
+          </div>
+
+          <div class="mapping-field">
+            <label><i class="fa-solid fa-user"></i> Cột Tên Khách Hàng</label>
+            <select id="recTenKhColSelect" class="form-control" onchange="renderSheetPreview()"></select>
+          </div>
+        </div>
+
+        <!-- Preview 5 dòng đầu của sheet -->
+        <div class="sheet-preview-box">
+          <div class="preview-title">
+            <span><i class="fa-solid fa-eye"></i> Xem trước dữ liệu file gốc (5 dòng đầu tiên) · Tổng phát hiện: <strong id="recTotalRowsDetected">0</strong> dòng</span>
+          </div>
+          <div class="table-responsive" style="max-height: 220px;">
+            <table class="modern-table preview-table" id="recPreviewTable">
+              <thead id="recPreviewTableHead"></thead>
+              <tbody id="recPreviewTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Nút bấm Bắt Đầu Đối Soát -->
+        <div class="start-reconcile-bar">
+          <button id="btnStartReconcile" class="btn-approve-gradient btn-lg-action" onclick="executeReconciliation()">
+            <i class="fa-solid fa-bolt-lightning"></i>
+            <span>BẮT ĐẦU ĐỐI SOÁT &amp; ĐÁNH DẤU GẠCH NỢ NGAY</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reconcile Progress Banner -->
+    <section id="recProgressBanner" class="bento-card progress-banner" style="display: none;">
+      <div class="progress-header">
+        <div class="progress-title">
+          <i class="fa-solid fa-spinner fa-spin"></i>
+          <strong id="recProgressTitle">Đang đối chiếu danh sách khách hàng với Kho Nợ EVNNPC...</strong>
+        </div>
+        <span id="recProgressStep">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="recProgressBarFill" class="progress-fill" style="width: 0%;"></div>
+      </div>
+      <div class="progress-detail" id="recProgressDetail">Đang tải dữ liệu Kho Nợ Xã Nhật Tân...</div>
+    </section>
+
+    <!-- Card 3: Kết quả Đối Soát & Thống Kê (Hiển thị sau khi đối soát xong) -->
+    <section id="recResultsSection" class="rec-results-section" style="display: none;">
+      <!-- 4 KPI Thống kê gạch nợ -->
+      <div class="kpi-grid">
+        <div class="bento-card kpi-card">
+          <div class="kpi-icon icon-blue">
+            <i class="fa-solid fa-users"></i>
+          </div>
+          <div class="kpi-content">
+            <span class="kpi-label">TỔNG KHÁCH TRONG FILE EXCEL</span>
+            <div class="kpi-value" id="kpiRecTotal">0 KH</div>
+            <span class="kpi-sub" id="kpiRecSubtotal">File: danh_sach.xlsx</span>
+          </div>
+        </div>
+
+        <div class="bento-card kpi-card" style="border-left: 4px solid #16a34a;">
+          <div class="kpi-icon icon-green">
+            <i class="fa-solid fa-circle-check"></i>
+          </div>
+          <div class="kpi-content">
+            <span class="kpi-label" style="color: #16a34a;">ĐÃ NỘP TIỀN (ĐÃ GẠCH NỢ)</span>
+            <div class="kpi-value" style="color: #16a34a;" id="kpiRecPaid">0 KH</div>
+            <span class="kpi-sub" id="kpiRecPaidPercent">Tỷ lệ: 0.0%</span>
+          </div>
+        </div>
+
+        <div class="bento-card kpi-card" style="border-left: 4px solid #dc2626;">
+          <div class="kpi-icon icon-amber">
+            <i class="fa-solid fa-triangle-exclamation" style="color: #dc2626;"></i>
+          </div>
+          <div class="kpi-content">
+            <span class="kpi-label" style="color: #dc2626;">CÒN NỢ TRÊN KHO NỢ</span>
+            <div class="kpi-value" style="color: #dc2626;" id="kpiRecUnpaid">0 KH</div>
+            <span class="kpi-sub" id="kpiRecUnpaidPercent">Tỷ lệ: 0.0%</span>
+          </div>
+        </div>
+
+        <div class="bento-card kpi-card">
+          <div class="kpi-icon icon-purple">
+            <i class="fa-solid fa-money-bill-wave"></i>
+          </div>
+          <div class="kpi-content">
+            <span class="kpi-label">TỔNG TIỀN CÒN NỢ</span>
+            <div class="kpi-value kpi-money" style="color: #dc2626;" id="kpiRecUnpaidAmount">0 ₫</div>
+            <span class="kpi-sub" id="kpiRecDebtNotice">Tiền nợ chưa thu</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bảng Kết Quả & Thanh Công Cụ Tải Excel -->
+      <div class="bento-card table-card" style="margin-top: 20px;">
+        <div class="table-toolbar">
+          <div class="tab-pills">
+            <button class="tab-pill active" data-rectab="ALL" onclick="switchRecTab('ALL')">
+              <i class="fa-solid fa-list-check"></i>
+              <span>Tất cả (<strong id="recTabCountAll">0</strong>)</span>
+            </button>
+            <button class="tab-pill" data-rectab="PAID" onclick="switchRecTab('PAID')">
+              <i class="fa-solid fa-circle-check" style="color: #16a34a;"></i>
+              <span>Đã nộp tiền (<strong id="recTabCountPaid">0</strong>)</span>
+            </button>
+            <button class="tab-pill" data-rectab="UNPAID" onclick="switchRecTab('UNPAID')">
+              <i class="fa-solid fa-circle-exclamation" style="color: #dc2626;"></i>
+              <span>Còn nợ (<strong id="recTabCountUnpaid">0</strong>)</span>
+            </button>
+          </div>
+
+          <div class="toolbar-right">
+            <div class="search-box">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input
+                type="text"
+                id="recSearchInput"
+                placeholder="Tìm Mã KH, Tên khách hàng, Trạm, Số công tơ..."
+                oninput="renderRecTable()"
+              />
+            </div>
+
+            <button id="btnDownloadReconciledExcel" class="btn-primary-green btn-download-pulse" onclick="downloadReconciledExcel()">
+              <i class="fa-solid fa-file-arrow-down"></i>
+              <span>TẢI FILE EXCEL ĐÃ ĐÁNH DẤU GẠCH NỢ (.xlsx)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bảng chi tiết kết quả -->
+        <div class="table-responsive">
+          <table class="modern-table" id="recResultTable">
+            <thead>
+              <tr>
+                <th style="width: 55px;" class="text-center">STT</th>
+                <th style="width: 140px;">MÃ KH</th>
+                <th style="width: 220px;">TÊN KHÁCH HÀNG</th>
+                <th style="width: 125px;">SỐ ĐIỆN THOẠI</th>
+                <th style="width: 150px;" class="text-center">TRẠNG THÁI</th>
+                <th style="width: 130px;" class="text-right">TIỀN CÒN NỢ</th>
+                <th style="width: 150px;">KỲ NỢ TỒN</th>
+                <th style="width: 200px;">TRẠM BIẾN ÁP</th>
+                <th style="width: 100px;">MÃ GCS</th>
+                <th style="width: 120px;">SỐ CÔNG TƠ</th>
+                <th style="width: 130px;">ID HÓA ĐƠN</th>
+              </tr>
+            </thead>
+            <tbody id="recResultTableBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Phân trang kết quả -->
+        <div class="pagination-bar" id="recPaginationBar">
+          <span id="recPaginationInfo">Hiển thị 1 - 50 trên tổng số 0</span>
+          <div class="pagination-buttons">
+            <button class="btn-page" id="btnRecPrevPage" onclick="changeRecPage(-1)">
+              <i class="fa-solid fa-chevron-left"></i> Trước
+            </button>
+            <span id="recCurrentPageNum" style="font-weight: 700; padding: 0 8px;">1</span>
+            <button class="btn-page" id="btnRecNextPage" onclick="changeRecPage(1)">
+              Sau <i class="fa-solid fa-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <!-- Kết thúc Khu vực 1: File Excel Offline -->
+
+  <!-- KHU VỰC 2: ĐỒNG BỘ REALTIME TRỰC TIẾP GOOGLE SHEET -->
+  <div id="recModeGsheet" style="display: none;">
+    <!-- Card 1: Bảng Điều Khiển & Cấu Hình Tự Động Realtime -->
+    <section class="bento-card gsheet-control-card">
+      <div class="gsheet-control-header">
+        <div class="gsheet-header-left">
+          <div class="gsheet-icon-box">
+            <i class="fa-brands fa-google-drive"></i>
+          </div>
+          <div>
+            <div class="rec-title-row">
+              <h3>TỰ ĐỘNG CẬP NHẬT GẠCH NỢ REALTIME QUA GOOGLE SHEET</h3>
+              <span id="gsheetStatusBadge" class="status-tag tag-off">ĐANG TẮT</span>
+            </div>
+            <p>
+              Hệ thống tự động đọc danh sách <b>Mã KH</b> trên Google Sheet của bạn &rarr; Quét Kho Nợ EVNNPC theo thời gian thực &rarr; <b>Tự động điền kết quả vào Google Sheet</b> (Tô màu Xanh cho Đã nộp, Đỏ cho Còn nợ) mà bạn không cần tải file về máy!
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="smart-detect-banner" style="background: linear-gradient(135deg, rgba(37,99,235,0.08), rgba(16,185,129,0.08)); border: 1px solid rgba(37,99,235,0.25); border-radius: 10px; padding: 14px 18px; margin: 14px 0 16px 0; display: flex; align-items: flex-start; gap: 14px;">
+        <div style="background: #2563eb; color: white; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; margin-top: 2px;">
+          <i class="fa-solid fa-robot"></i>
+        </div>
+        <div style="flex: 1;">
+          <div style="font-weight: 700; color: #1e3a8a; font-size: 13.5px; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
+            CHẾ ĐỘ TỰ ĐỘNG NHẬN DIỆN &amp; ĐỐI SOÁT ĐA SHEET THÔNG MINH
+            <span style="background: #dcfce7; color: #15803d; font-size: 11px; padding: 2px 8px; border-radius: 12px; font-weight: 700;">MỚI</span>
+          </div>
+          <div style="font-size: 12.5px; color: #334155; line-height: 1.55;">
+            Bạn chỉ cần <b>tạo Tab mới trên Google Sheet</b> và đặt tên Tab (hoặc gõ ô A1) Mã hoặc Tên xã (VD: <code>970438034</code>, <code>Đoàn Đào</code>, <code>Thiện Phiến</code>, <code>Trần Cao</code>,...):<br/>
+            • <b>Nếu Sheet Trắng:</b> Bot tự động lấy toàn bộ danh sách nợ xã đó trên Kho Nợ EVNNPC điền vào + tạo 5 Thẻ KPI đẹp mắt!<br/>
+            • <b>Nếu Sheet Có Dữ Liệu:</b> Bot tự động đối soát từng dòng như 1 user chuyên nghiệp (Xanh = Đã nộp tiền, Đỏ = Còn nợ) &amp; cập nhật số tiền realtime!
+          </div>
+        </div>
+      </div>
+
+      <div class="gsheet-config-grid">
+        <div class="form-group" style="flex: 2; min-width: 320px;">
+          <label><i class="fa-solid fa-link" style="color: #0f9d58;"></i> Đường link Web App Google Apps Script</label>
+          <input
+            type="text"
+            id="inputGsheetWebAppUrl"
+            class="form-control"
+            placeholder="Dán link Web App dạng https://script.google.com/macros/s/.../exec vào đây"
+            oninput="saveGsheetConfigFromUI()"
+          />
+        </div>
+
+        <div class="form-group" style="min-width: 180px;">
+          <label><i class="fa-solid fa-clock-rotate-left"></i> Chu kỳ quét Realtime</label>
+          <select id="selectGsheetInterval" class="form-control" onchange="saveGsheetConfigFromUI()">
+            <option value="2">Mỗi 2 phút (Siêu tốc)</option>
+            <option value="5" selected>Mỗi 5 phút (Khuyên dùng)</option>
+            <option value="10">Mỗi 10 phút</option>
+            <option value="15">Mỗi 15 phút</option>
+            <option value="30">Mỗi 30 phút</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="min-width: 200px;">
+          <label><i class="fa-solid fa-building"></i> Xã đối soát</label>
+          <select id="selectGsheetCollector" class="form-control" onchange="saveGsheetConfigFromUI()">
+            <option value="970438022" selected>⚡ Xã Nhật Tân (970438022)</option>
+          </select>
+        </div>
+
+        <div class="form-group action-buttons-group">
+          <button id="btnToggleGsheetRealtime" class="btn-primary-green" onclick="toggleGsheetRealtime()">
+            <i class="fa-solid fa-power-off"></i>
+            <span>BẬT TỰ ĐỘNG REALTIME</span>
+          </button>
+
+          <button id="btnSyncGsheetNow" class="btn-approve-gradient" onclick="syncGsheetNow()" title="Quét và tự động nhận diện tất cả các tab xã trong Google Sheet: điền sheet trắng và đối soát sheet có dữ liệu">
+            <i class="fa-solid fa-bolt"></i>
+            <span>TỰ NHẬN DIỆN &amp; ĐỐI SOÁT TẤT CẢ SHEET</span>
+          </button>
+
+          <button id="btnCreateIsolatedTab" class="btn-primary-purple" style="background: linear-gradient(135deg, #7c3aed, #4f46e5); color: white; border: none; font-weight: 700; padding: 10px 18px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;" onclick="createIsolatedTabUI()" title="Tạo một tab mới riêng biệt để đồng bộ ngầm, giữ nguyên 100% sheet bạn đang làm việc">
+            <i class="fa-solid fa-layer-group"></i>
+            <span>TẠO FORM / TAB ĐỘC LẬP</span>
+          </button>
+
+          <button id="btnRedesignAllSheets" class="btn-primary-blue" style="background: linear-gradient(135deg, #0284c7, #2563eb); color: white; border: none; font-weight: 700; padding: 10px 18px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;" onclick="redesignAllGsheetUI()" title="Định dạng, tạo Card KPI và tô màu đỏ/xanh cho TẤT CẢ các sheet xã trong file">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <span>ĐÁNH DẤU MÀU TẤT CẢ CÁC XÃ</span>
+          </button>
+
+          <button id="btnRedesignSheet" class="btn-primary-blue" style="background: rgba(2, 132, 199, 0.15); color: #0284c7; border: 1px solid #0284c7; font-weight: 700; padding: 10px 18px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;" onclick="redesignGsheetUI()">
+            <i class="fa-solid fa-palette"></i>
+            <span>THIẾT KẾ LẠI SHEET NÀY</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Realtime status indicator bar -->
+      <div class="gsheet-status-bar">
+        <div class="gsheet-live-indicator">
+          <span class="dot dot-pulse" id="gsheetDotPulse"></span>
+          <span id="gsheetLiveText">Chưa kích hoạt tự động đồng bộ</span>
+        </div>
+        <div id="gsheetNextSyncText" class="sync-status-text">
+          <i class="fa-regular fa-clock"></i> Lần đồng bộ tiếp theo: --:--:--
+        </div>
+      </div>
+    </section>
+
+    <!-- Card 2: 4 KPI Thống kê kết quả trên Google Sheet -->
+    <section class="kpi-grid">
+      <div class="bento-card kpi-card">
+        <div class="kpi-icon icon-blue">
+          <i class="fa-solid fa-table-list"></i>
+        </div>
+        <div class="kpi-content">
+          <span class="kpi-label">TỔNG KHÁCH TRÊN GOOGLE SHEET</span>
+          <div class="kpi-value" id="kpiGsTotal">0 KH</div>
+          <span class="kpi-sub" id="kpiGsSheetName">Sheet: Đang kết nối</span>
+        </div>
+      </div>
+
+      <div class="bento-card kpi-card" style="border-left: 4px solid #16a34a;">
+        <div class="kpi-icon icon-green">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+        <div class="kpi-content">
+          <span class="kpi-label" style="color: #16a34a;">ĐÃ NỘP TIỀN (ĐÃ GẠCH NỢ)</span>
+          <div class="kpi-value" style="color: #16a34a;" id="kpiGsPaid">0 KH</div>
+          <span class="kpi-sub" id="kpiGsPaidPercent">Tỷ lệ: 0.0%</span>
+        </div>
+      </div>
+
+      <div class="bento-card kpi-card" style="border-left: 4px solid #dc2626;">
+        <div class="kpi-icon icon-amber">
+          <i class="fa-solid fa-circle-exclamation" style="color: #dc2626;"></i>
+        </div>
+        <div class="kpi-content">
+          <span class="kpi-label" style="color: #dc2626;">CÒN NỢ TRÊN KHO NỢ</span>
+          <div class="kpi-value" style="color: #dc2626;" id="kpiGsUnpaid">0 KH</div>
+          <span class="kpi-sub" id="kpiGsUnpaidPercent">Tỷ lệ: 0.0%</span>
+        </div>
+      </div>
+
+      <div class="bento-card kpi-card">
+        <div class="kpi-icon icon-purple">
+          <i class="fa-solid fa-sack-dollar"></i>
+        </div>
+        <div class="kpi-content">
+          <span class="kpi-label">TỔNG TIỀN CÒN NỢ</span>
+          <div class="kpi-value kpi-money" style="color: #dc2626;" id="kpiGsUnpaidAmount">0 ₫</div>
+          <span class="kpi-sub">Số dư nợ chưa thu</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Card 3: Hướng Dẫn Cài Đặt Google Apps Script Trong 30 Giây -->
+    <section class="bento-card gsheet-guide-card">
+      <div class="guide-header-row">
+        <div>
+          <h4><i class="fa-solid fa-wand-magic-sparkles" style="color: #f59e0b;"></i> Hướng dẫn kết nối Google Sheet trong 3 bước (Chỉ làm 1 lần duy nhất)</h4>
+          <p class="text-muted">Không cần cài đặt phức tạp, chỉ cần dán đoạn mã Apps Script vào Google Sheet của bạn.</p>
+        </div>
+        <button class="btn-copy-code" onclick="copyGoogleAppsScriptCode()">
+          <i class="fa-regular fa-copy"></i>
+          <span>Sao Chép Mã Google Apps Script</span>
+        </button>
+      </div>
+
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-num">1</div>
+          <div class="step-text">
+            <strong>Mở Apps Script trên Google Sheet</strong>
+            <p>Mở file Google Sheet bạn đang làm việc &rarr; Bấm menu <b>Tiện ích mở rộng</b> (Extensions) &rarr; chọn <b>Apps Script</b>.</p>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <div class="step-text">
+            <strong>Dán mã và Lưu</strong>
+            <p>Xóa sạch nội dung cũ trong cửa sổ code &rarr; Dán đoạn mã vừa sao chép ở trên vào &rarr; Bấm biểu tượng <b>Lưu (Ctrl+S)</b>.</p>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <div class="step-text">
+            <strong>Triển khai dạng Ứng dụng Web</strong>
+            <p>Bấm nút <b>Triển khai</b> (Deploy) góc trên phải &rarr; <b>Tùy chọn triển khai mới</b> &rarr; Chọn <b>Ứng dụng web</b> &rarr; Ai có quyền truy cập: <b>Bất kỳ ai (Anyone)</b> &rarr; Bấm <b>Triển khai</b> &rarr; Copy link dán vào ô trên!</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Khung xem mã Apps Script -->
+      <details class="code-details">
+        <summary><i class="fa-solid fa-code"></i> Bấm vào đây để xem toàn bộ nội dung mã Google Apps Script</summary>
+        <pre class="code-box"><code id="codeAppsScriptBlock">Đang tải mã...</code></pre>
+      </details>
+    </section>
+
+    <!-- Card 4: Nhật Ký Các Lần Cập Nhật Realtime -->
+    <section class="bento-card table-card" style="margin-top: 20px;">
+      <div class="table-toolbar">
+        <div class="toolbar-title">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <strong>Nhật Ký Các Lần Tự Động Đồng Bộ Google Sheet Realtime</strong>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="modern-table">
+          <thead>
+            <tr>
+              <th style="width: 60px;" class="text-center">LẦN</th>
+              <th style="width: 170px;">THỜI GIAN</th>
+              <th style="width: 150px;" class="text-center">TỔNG KHÁCH</th>
+              <th style="width: 160px;" class="text-center">ĐÃ NỘP TIỀN</th>
+              <th style="width: 160px;" class="text-center">CÒN NỢ</th>
+              <th style="width: 180px;" class="text-right">TỔNG TIỀN CÒN NỢ</th>
+              <th>TRẠNG THÁI</th>
+            </tr>
+          </thead>
+          <tbody id="gsheetHistoryTableBody">
+            <tr>
+              <td colspan="7" class="empty-cell">Chưa có lượt đồng bộ Google Sheet nào được ghi nhận. Bấm "Đồng Bộ Ngay Bây Giờ" để kích hoạt lần đầu.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <!-- Kết thúc Khu vực 2: Google Sheet Realtime -->
+  </div>
+  <!-- Kết thúc View 2 -->
+  </main>
+
+  <!-- Modal 1: Xem & Tích Duyệt Hóa Đơn Chi Tiết Của 1 Lô -->
+  <div id="invoiceModal" class="modal-backdrop" style="display: none;">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <div>
+          <h3 id="modalBatchTitle">
+            <i class="fa-solid fa-file-invoice-dollar"></i> Danh sách hóa đơn chi tiết
+          </h3>
+          <p id="modalBatchSubtitle" class="modal-subtitle"></p>
+        </div>
+        <button class="modal-close-btn" onclick="closeInvoiceModal()">&times;</button>
+      </div>
+
+      <div class="modal-toolbar">
+        <div class="modal-stats">
+          <span class="stat-chip chip-blue">Tổng số: <strong id="modalTotalCount">0</strong> HĐ</span>
+          <span class="stat-chip chip-green">Hợp lệ (Khớp tiền): <strong id="modalMatchedCount">0</strong> HĐ</span>
+          <span class="stat-chip chip-red">Lệch tiền: <strong id="modalMismatchCount">0</strong> HĐ</span>
+          <span class="stat-chip chip-purple">Đang tích chọn: <strong id="modalCheckedCount">0</strong> HĐ (<strong id="modalCheckedAmount">0 ₫</strong>)</span>
+        </div>
+
+        <div class="modal-actions-right">
+          <div class="search-box">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input
+              type="text"
+              id="modalInvoiceSearch"
+              placeholder="Tìm Mã KH, Tên KH, ID Hóa đơn, Mã sổ GCS..."
+              oninput="renderModalInvoices()"
+            />
+          </div>
+
+          <button class="btn-tool" onclick="toggleAllModalInvoices(true)">
+            <i class="fa-solid fa-check-double"></i> Tích tất cả HĐ hợp lệ
+          </button>
+
+          <button class="btn-tool" onclick="toggleAllModalInvoices(false)">
+            <i class="fa-regular fa-square"></i> Bỏ tích hết
+          </button>
+
+          <button class="btn-tool btn-excel" onclick="exportModalInvoicesExcel()">
+            <i class="fa-solid fa-file-excel"></i> Xuất Excel Lô Này
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-body table-responsive" style="max-height: 58vh;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width: 40px;" class="text-center">
+                <input type="checkbox" id="chkModalAll" checked onchange="toggleAllModalInvoices(this.checked)" />
+              </th>
+              <th style="width: 50px;" class="text-center">STT</th>
+              <th style="width: 125px;">MÃ KHÁCH HÀNG</th>
+              <th>TÊN KHÁCH HÀNG</th>
+              <th style="width: 110px;">ID HÓA ĐƠN</th>
+              <th style="width: 75px;" class="text-center">KỲ/THÁNG</th>
+              <th style="width: 80px;" class="text-center">SỔ GCS</th>
+              <th style="width: 120px;" class="text-right">TỔNG TIỀN</th>
+              <th style="width: 120px;" class="text-right">TIỀN NỘP</th>
+              <th style="width: 150px;" class="text-center">NGÀY CHẤM</th>
+              <th style="width: 140px;">THU NGÂN / XÃ</th>
+              <th style="width: 150px;">MÃ GIAO DỊCH</th>
+              <th>ĐỊA CHỈ</th>
+            </tr>
+          </thead>
+          <tbody id="modalInvoiceTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeInvoiceModal()">Đóng</button>
+        <button id="btnConfirmModalApprove" class="btn-approve-gradient" onclick="submitModalApprovedInvoices()">
+          <i class="fa-solid fa-paper-plane"></i>
+          <span>Duyệt Ngay Các Hóa Đơn Đã Tích Đẩy Về CMIS (<span id="btnModalCheckedCount">0</span> HĐ)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Cấu hình Tài Khoản AD Kho Nợ -->
+  <div id="loginModal" class="modal-backdrop" style="display: none;">
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-user-lock"></i> Cấu Hình Tài Khoản AD Kho Nợ EVNNPC</h3>
+        <button class="modal-close-btn" onclick="closeLoginModal()">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 20px;">
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label>Tài khoản Active Directory (EVNNPC)</label>
+          <input type="text" id="inputAdUsername" class="form-control" placeholder="Ví dụ: npc\TênĐăngNhập" autocomplete="off" />
+        </div>
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label>Mật khẩu AD</label>
+          <input type="password" id="inputAdPassword" class="form-control" placeholder="Nhập mật khẩu AD..." />
+        </div>
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label>Mã xác thực quản trị (X-Admin-Token) — chỉ khi Backend bật ADMIN_TOKEN</label>
+          <input type="password" id="inputAdminToken" class="form-control" placeholder="Để trống nếu chưa bật ADMIN_TOKEN" autocomplete="off" />
+        </div>
+        <div id="loginModalMsg" class="login-msg"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeLoginModal()">Hủy</button>
+        <button id="btnSaveLogin" class="btn-primary-blue" onclick="submitLoginModal()">
+          <i class="fa-solid fa-right-to-bracket"></i> Đăng Nhập &amp; Lưu Phiên
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

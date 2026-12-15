@@ -1,0 +1,48 @@
+# Vi du cau hinh Nginx HTTPS + han che IP LAN cho Dashboard Kho No (:3355).
+# Dat tai: /etc/nginx/sites-available/khono-dashboard.conf
+# Kich hoat: sudo ln -s /etc/nginx/sites-available/khono-dashboard.conf /etc/nginx/sites-enabled/
+#            sudo nginx -t && sudo systemctl reload nginx
+
+# ---------------------------------------------------------------------------
+# (1) Chuyen huong HTTP -> HTTPS
+# ---------------------------------------------------------------------------
+server {
+    listen 80;
+    server_name khono.local;   # hoặc địa chỉ IP nội bộ của máy Debian
+
+    return 301 https://$host$request_uri;
+}
+
+# ---------------------------------------------------------------------------
+# (2) HTTPS — proxy nguoc toi Backend Dashboard :3355
+# ---------------------------------------------------------------------------
+server {
+    listen 443 ssl;
+    server_name khono.local;
+
+    # Chứng chỉ nội bộ (tự ký hoặc do CA nội bộ cấp)
+    ssl_certificate     /etc/ssl/certs/khono-selfsigned.crt;
+    ssl_certificate_key /etc/ssl/private/khono-selfsigned.key;
+
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+    ssl_prefer_server_ciphers on;
+
+    # Chỉ cho phép dải IP LAN nội bộ truy cập
+    allow 10.0.0.0/8;
+    allow 192.168.0.0/16;
+    allow 172.16.0.0/12;
+    allow 127.0.0.1;
+    deny  all;
+
+    location / {
+        proxy_pass http://127.0.0.1:3355;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+}

@@ -1,0 +1,27 @@
+# Rust build outputs
+/target/
+**/*.rs.bk
+
+# Runtime secrets, credentials & live state (NEVER commit!)
+session.json
+*.env
+khono-secrets.env
+gsheet-direct-config.json
+approval-history.json
+autopilot-config.json
+excel-realtime-config.json
+gsheet-config.json
+
+# Runtime directories, Chrome profiles & customer exports
+backups/
+chrome-gsheet-profile*/
+public/exports/
+*.xlsx
+*.xls
+
+# OS / temporary / backup files
+*.tmp
+*.bak
+*.log
+.DS_Store
+Thumbs.db

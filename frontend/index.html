@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đối Soát Kho Nợ → Google Sheet · Điện lực Phù Tiên</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">⚡</span>
+        <h1>Đối soát Kho Nợ → Google Sheet</h1>
+        <span class="brand-code">PA23PT</span>
+      </div>
+      <div class="status-bar">
+        <button class="status-chip" id="btnKhonoStatus" type="button" title="Bấm để đăng nhập / làm mới phiên Kho Nợ">
+          <span class="dot dot-amber" id="dotKhono"></span>
+          <span id="txtKhono">Kho Nợ...</span>
+        </button>
+        <button class="status-chip" id="btnChromeStatus" type="button" title="Bấm để khởi động / kiểm tra Chromium CDP">
+          <span class="dot dot-amber" id="dotChrome"></span>
+          <span id="txtChrome">Chrome...</span>
+        </button>
+        <div class="status-chip status-chip-static" id="pillWorkers" title="Số phiên Chrome đối soát song song và RAM máy chủ">
+          <span class="dot dot-green" id="dotWorkers"></span>
+          <span id="txtWorkers">Đa phiên: Tự động</span>
+        </div>
+        <button class="status-chip" id="btnApiConfig" type="button" title="Cấu hình địa chỉ Backend API">
+          <span class="dot dot-green" id="dotApi"></span>
+          <span id="txtApi">API</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- Thanh số liệu KPI gọn 1 dòng -->
+    <section class="kpi-strip" aria-label="Tổng quan công nợ">
+      <div class="kpi-cell">
+        <div class="kpi-label">Xã theo dõi</div>
+        <div class="kpi-val text-blue" id="kpiJobs">0</div>
+        <div class="kpi-sub" id="kpiJobsEnabled">0 xã đang bật</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">KH đã nộp</div>
+        <div class="kpi-val text-green" id="kpiPaid">0</div>
+        <div class="kpi-sub" id="kpiPaidPct">0% tổng KH</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">KH còn nợ</div>
+        <div class="kpi-val text-red" id="kpiUnpaid">0</div>
+        <div class="kpi-sub">Đang theo dõi</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Tổng nợ tồn</div>
+        <div class="kpi-val text-amber" id="kpiAmount">0 ₫</div>
+        <div class="kpi-sub" id="kpiLastCycle">Chưa chạy lượt nào</div>
+      </div>
+    </section>
+
+    <!-- Khối chính: Thanh điều khiển gọn + Bảng danh sách xã -->
+    <section class="panel">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <label class="switch-control" title="Tự động chạy đồng bộ theo chu kỳ đã cấu hình">
+            <input type="checkbox" id="chkAutoSync" />
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-label">Tự động</span>
+          </label>
+          <span class="schedule-tag" id="scheduleSummary" title="Bấm Cài đặt để đổi chu kỳ">60s · NN 30p</span>
+          <div class="search-wrap">
+            <input type="search" id="inpSearchJobs" class="search-input" placeholder="Tìm xã, mã TN hoặc tab..." autocomplete="off" />
+          </div>
+        </div>
+        <div class="toolbar-right">
+          <button class="btn btn-outline btn-sm" id="btnToggleSettings" type="button" aria-expanded="false">
+            Cài đặt
+          </button>
+          <button class="btn btn-outline btn-sm" id="btnOpenAddModal" type="button">
+            + Thêm xã
+          </button>
+          <button class="btn btn-primary btn-sm" id="btnSyncAll" type="button">
+            Đồng bộ tất cả
+          </button>
+        </div>
+      </div>
+
+      <!-- Khay cài đặt mở gọn khi bấm "Cài đặt" -->
+      <div class="settings-drawer" id="settingsDrawer">
+        <div class="settings-grid">
+          <label class="setting-item">
+            <span>Chu kỳ quét</span>
+            <select class="ctrl-select" id="selInterval">
+              <option value="15">15 giây (Siêu nhanh)</option>
+              <option value="30">30 giây</option>
+              <option value="60">60 giây (Khuyên dùng)</option>
+              <option value="120">2 phút</option>
+              <option value="300">5 phút</option>
+            </select>
+          </label>
+          <label class="setting-item">
+            <span>Xã chỉ còn KH Nhà nước</span>
+            <select class="ctrl-select" id="selStateOnlyInterval" title="Thời gian chờ khi xã chỉ còn khách hàng Nhà nước / Kho bạc">
+              <option value="15">Chờ 15 phút/lượt</option>
+              <option value="30">Chờ 30 phút/lượt</option>
+              <option value="60">Chờ 60 phút/lượt</option>
+              <option value="120">Chờ 2 giờ/lượt</option>
+              <option value="240">Chờ 4 giờ/lượt</option>
+              <option value="0">Tạm dừng (chờ bấm tay)</option>
+            </select>
+          </label>
+          <label class="setting-item">
+            <span>Số phiên Chrome</span>
+            <select class="ctrl-select" id="selChromeWorkers" title="Số phiên Chrome mở song song để ghi nhiều tab cùng lúc (tự động giới hạn theo RAM)">
+              <option value="0">Tự động theo RAM</option>
+              <option value="1">1 phiên (Tiết kiệm RAM)</option>
+              <option value="2">2 phiên (≥ 4 GB)</option>
+              <option value="4">4 phiên (≥ 6 GB)</option>
+              <option value="6">6 phiên (≥ 8 GB)</option>
+            </select>
+          </label>
+          <div class="settings-actions">
+            <label class="check-label check-label-muted" title="Bỏ chọn để chỉ dán khi có khách hàng mới nộp tiền hoặc đổi số nợ">
+              <input type="checkbox" id="chkAlwaysUpdate" />
+              Luôn dán mỗi lượt
+            </label>
+            <button class="btn btn-outline btn-sm" id="btnStateCustomerConfig" type="button">Bộ lọc KH Nhà nước</button>
+            <button class="btn btn-outline btn-sm" id="btnRefreshState" type="button">Làm mới</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Thanh lọc nhanh theo trạng thái -->
+      <div class="filter-bar">
+        <div class="filter-tabs" id="statusFilterGroup" role="tablist" aria-label="Lọc theo trạng thái">
+          <button class="filter-tab active" type="button" data-filter="ALL">Tất cả <span class="tab-count" id="cntAll">0</span></button>
+          <button class="filter-tab" type="button" data-filter="ACTIVE">Đang nợ <span class="tab-count" id="cntActive">0</span></button>
+          <button class="filter-tab" type="button" data-filter="STATE_ONLY">Nhà nước <span class="tab-count" id="cntState">0</span></button>
+          <button class="filter-tab" type="button" data-filter="ZERO_DEBT">Nợ = 0 <span class="tab-count" id="cntZero">0</span></button>
+          <button class="filter-tab" type="button" data-filter="ISSUE">Cảnh báo / Tắt <span class="tab-count" id="cntIssue">0</span></button>
+        </div>
+        <span class="filter-meta" id="tableCountMeta"></span>
+      </div>
+
+      <!-- Bảng danh sách xã gọn 5 cột -->
+      <div class="table-wrap">
+        <table class="jobs-table">
+          <thead>
+            <tr>
+              <th>Xã / Google Sheet</th>
+              <th>Trạng thái</th>
+              <th>Tiến độ thu</th>
+              <th class="col-num">Nợ tồn / Cập nhật</th>
+              <th class="col-actions">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="jobsTbody">
+            <tr><td colspan="5" class="empty-cell">Đang tải dữ liệu...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Nhật ký thu gọn thành thanh chân trang, bấm để mở -->
+    <section class="panel log-panel">
+      <button class="log-toggle" id="btnToggleLogs" type="button" aria-expanded="false">
+        <span class="log-toggle-left">
+          <strong>Nhật ký trực tiếp</strong>
+          <span class="log-preview" id="logLatestPreview">Chưa có nhật ký nào</span>
+        </span>
+        <span class="log-toggle-right" id="logToggleLabel">Mở rộng ▾</span>
+      </button>
+      <div class="log-drawer" id="logDrawer">
+        <div class="log-box" id="logBox">Đang tải nhật ký...</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Menu thao tác phụ cho từng dòng (nổi ngoài bảng để không bị cắt khi cuộn) -->
+  <div class="row-menu" id="rowActionMenu" role="menu" aria-hidden="true">
+    <button class="row-menu-item" type="button" role="menuitem" data-menu-action="edit">Sửa link &amp; tab</button>
+    <button class="row-menu-item" type="button" role="menuitem" data-menu-action="toggle" id="menuItemToggle">Tạm tắt tự động</button>
+    <button class="row-menu-item" type="button" role="menuitem" data-menu-action="reset">Nạp lại từ đầu</button>
+    <div class="row-menu-sep"></div>
+    <button class="row-menu-item row-menu-danger" type="button" role="menuitem" data-menu-action="delete">Xóa khỏi danh sách</button>
+  </div>
+
+  <!-- Modal Thêm / Gắn nhanh Link Google Sheet Xã -->
+  <div class="modal-backdrop" id="addJobModal">
+    <div class="modal modal-xl">
+      <div class="modal-head">
+        <h3>Gắn Link Google Sheet cho Xã</h3>
+        <button class="btn-icon" id="btnCloseAddModal" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <button class="modal-tab active" id="tabAddSingle" type="button">Thêm 1 xã</button>
+        <button class="modal-tab" id="btnToggleQuickMap" type="button">Gắn nhanh nhiều xã (từ Kho Nợ)</button>
+      </div>
+
+      <div id="singleAddPane">
+        <p class="sub-text modal-desc">Dán link Google Sheet trắng tinh hoặc đã có sẵn danh sách (tài khoản Google trên Chrome cần có quyền Chỉnh sửa).</p>
+        <div class="form-grid">
+          <div class="field">
+            <label>Chọn xã từ danh bạ Kho Nợ</label>
+            <select id="selCollector">
+              <option value="">-- Chọn xã hoặc tự nhập mã --</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Mã thu ngân viên *</label>
+            <input id="inpMaThuNgan" placeholder="VD: 970438022" />
+          </div>
+          <div class="field">
+            <label>Tên xã / Ghi chú</label>
+            <input id="inpName" placeholder="VD: Xã Nhật Tân" />
+          </div>
+          <div class="field field-wide">
+            <label>Link Google Sheet *</label>
+            <input id="inpSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/..." />
+          </div>
+          <div class="field">
+            <label>Tên Tab (để trống = tab đầu tiên)</label>
+            <input id="inpSheetName" placeholder="Để trống nếu dùng tab đầu" />
+          </div>
+        </div>
+        <div class="controls-row controls-end">
+          <button class="btn btn-outline btn-sm" id="btnAddJobOnly" type="button">Thêm vào danh sách</button>
+          <button class="btn btn-green btn-sm" id="btnAddJobAndSync" type="button">Thêm &amp; Kéo dữ liệu ngay</button>
+        </div>
+      </div>
+
+      <div class="quick-map-panel" id="quickMapPanel">
+        <div class="quick-map-head">
+          <span class="sub-text">Dán link Google Sheet tương ứng từng xã để gắn hàng loạt.</span>
+          <span class="sub-text" id="quickMapSummary"></span>
+        </div>
+        <div class="table-wrap quick-map-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Xã / Thu ngân viên</th>
+                <th>Link Google Sheet</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="quickMapTbody">
+              <tr><td colspan="3" class="empty-cell">Hãy đăng nhập Kho Nợ để tải danh sách xã.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Đăng nhập Kho Nợ -->
+  <div class="modal-backdrop" id="loginModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Đăng nhập / Làm mới phiên Kho Nợ</h3>
+        <button class="btn-icon" id="btnCloseLoginModal" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <p class="sub-text modal-desc">Dùng tài khoản AD Kho Nợ (VD: <code>npc\SaoVT</code>). Mật khẩu chỉ dùng để lấy token phiên.</p>
+      <div class="field field-spaced">
+        <label>Tên đăng nhập Kho Nợ</label>
+        <input id="inpLoginUser" placeholder="npc\..." />
+      </div>
+      <div class="field field-spaced-lg">
+        <label>Mật khẩu</label>
+        <input id="inpLoginPass" type="password" placeholder="••••••••" />
+      </div>
+      <div class="controls-row controls-end">
+        <button class="btn btn-outline btn-sm" id="btnCancelLoginModal" type="button">Đóng</button>
+        <button class="btn btn-primary btn-sm" id="btnDoLogin" type="button">Đăng nhập</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Sửa Link Google Sheet của Xã -->
+  <div class="modal-backdrop" id="editModal">
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <h3>Sửa cấu hình Google Sheet</h3>
+        <button class="btn-icon" id="btnCloseEditModal" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <input type="hidden" id="editJobId" />
+      <div class="field field-spaced">
+        <label>Tên xã / Ghi chú</label>
+        <input id="editName" placeholder="VD: Xã Nhật Tân" />
+      </div>
+      <div class="field field-spaced">
+        <label>Mã thu ngân viên *</label>
+        <input id="editMaThuNgan" placeholder="VD: 970438022" />
+      </div>
+      <div class="field field-spaced">
+        <label>Link Google Sheet *</label>
+        <input id="editSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/..." />
+      </div>
+      <div class="field field-spaced-lg">
+        <label>Tên Tab (để trống = tab đầu tiên)</label>
+        <input id="editSheetName" placeholder="Để trống nếu dùng tab đầu tiên" />
+      </div>
+      <div class="controls-row controls-end">
+        <button class="btn btn-outline btn-sm" id="btnCancelEditModal" type="button">Hủy</button>
+        <button class="btn btn-primary btn-sm" id="btnSaveEdit" type="button">Lưu thay đổi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Cấu hình Backend API -->
+  <div class="modal-backdrop" id="apiModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Cấu hình địa chỉ Backend API</h3>
+        <button class="btn-icon" id="btnCloseApiModal" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <p class="sub-text modal-desc">Để trống để gọi API cùng nguồn (<code>http://khono.local</code> hoặc cổng <code>3355</code>), hoặc nhập URL Backend riêng (VD: <code>http://10.47.17.61:3355</code>).</p>
+      <div class="field field-spaced-lg">
+        <label>URL Backend API</label>
+        <input id="inpApiBase" placeholder="Để trống = cùng nguồn" />
+      </div>
+      <div class="field field-spaced-lg">
+        <label>Mã xác thực quản trị (X-Admin-Token) — chỉ khi Backend bật <code>ADMIN_TOKEN</code></label>
+        <input id="inpAdminToken" placeholder="Để trống nếu Backend chưa bật ADMIN_TOKEN" autocomplete="off" />
+      </div>
+      <div class="controls-row controls-end">
+        <button class="btn btn-outline btn-sm" id="btnSameOriginApi" type="button">Dùng cùng nguồn</button>
+        <button class="btn btn-primary btn-sm" id="btnSaveApiBase" type="button">Lưu &amp; Kết nối</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Bộ lọc Khách hàng Nhà nước / Kho bạc -->
+  <div class="modal-backdrop" id="stateCustomerModal">
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <h3>Bộ lọc Khách hàng Nhà nước / Kho bạc</h3>
+        <button class="btn-icon" id="btnCloseStateModal" type="button" aria-label="Đóng">✕</button>
+      </div>
+      <p class="sub-text modal-desc">Hệ thống tự nhận diện sẵn UBND, Trường công lập, Trạm Y Tế, Công an, Kho bạc, BCH Quân sự... và loại trừ tên cá nhân trùng chữ. Bổ sung thêm bên dưới (cách nhau dấu phẩy hoặc xuống dòng):</p>
+      <div class="field field-spaced">
+        <label>Mã khách hàng (PA23PT...) luôn coi là Nhà nước / Kho bạc</label>
+        <textarea id="inpStateCustomerCodes" rows="2" placeholder="VD: PA23PT001234, PA23PT005678"></textarea>
+      </div>
+      <div class="field field-spaced">
+        <label>Từ khóa tên đơn vị bổ sung</label>
+        <textarea id="inpStateKeywords" rows="2" placeholder="VD: Nhà văn hóa thôn, HTX"></textarea>
+      </div>
+      <div class="field field-spaced-lg">
+        <label>Mã khách hàng loại trừ (KHÔNG phải Nhà nước)</label>
+        <textarea id="inpStateExcludedCodes" rows="2" placeholder="VD: PA23PT009999"></textarea>
+      </div>
+      <div class="controls-row controls-end">
+        <button class="btn btn-outline btn-sm" id="btnCancelStateModal" type="button">Đóng</button>
+        <button class="btn btn-primary btn-sm" id="btnSaveStateRules" type="button">Lưu bộ lọc</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
