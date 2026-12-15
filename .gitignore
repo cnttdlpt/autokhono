@@ -25,3 +25,5 @@ public/exports/
 *.log
 .DS_Store
 Thumbs.db
+
+.dsh-inspect.*
